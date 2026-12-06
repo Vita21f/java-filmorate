@@ -29,4 +29,6 @@ public class Film {
 
     private final Set<Long> likes = new HashSet<>();
     private final Set<Genre> genres = new LinkedHashSet<>();
+    private Set<Director> directors = new LinkedHashSet<>();
+
 }

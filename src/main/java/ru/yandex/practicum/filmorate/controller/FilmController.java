@@ -68,5 +68,14 @@ public class FilmController {
     public void removeLike(@PathVariable Long id, @PathVariable Long userId) {
         filmService.removeLike(id, userId);
     }
+
+    @GetMapping("/director/{directorId}")
+    public Collection<Film> getByDirector(
+            @PathVariable Long directorId,
+            @RequestParam(required = false) String sortBy
+    ) {
+        return filmService.getByDirector(directorId, sortBy);
+    }
+
 }
 

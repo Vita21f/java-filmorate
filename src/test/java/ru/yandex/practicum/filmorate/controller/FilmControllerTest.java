@@ -6,10 +6,7 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Mpa;
-import ru.yandex.practicum.filmorate.service.FilmService;
-import ru.yandex.practicum.filmorate.service.GenreService;
-import ru.yandex.practicum.filmorate.service.MpaService;
-import ru.yandex.practicum.filmorate.service.UserService;
+import ru.yandex.practicum.filmorate.service.*;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
 
@@ -27,6 +24,7 @@ class FilmControllerTest {
     void beforeEach() {
         MpaService mpaService = mock(MpaService.class);
         GenreService genreService = mock(GenreService.class);
+        DirectorService directorService = mock(DirectorService.class);
 
         Mpa mpa = new Mpa();
         mpa.setId(1L);
@@ -39,10 +37,12 @@ class FilmControllerTest {
                         new InMemoryFilmStorage(),
                         new UserService(new InMemoryUserStorage()),
                         mpaService,
-                        genreService
+                        genreService,
+                        directorService
                 )
         );
     }
+
 
     @Test
     void create_shouldCreateFilm_whenDescriptionIs200Chars() {
