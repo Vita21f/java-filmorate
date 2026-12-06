@@ -1,7 +1,9 @@
 package ru.yandex.practicum.filmorate.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import ru.yandex.practicum.filmorate.model.Director;
 import ru.yandex.practicum.filmorate.service.DirectorService;
@@ -11,6 +13,7 @@ import java.util.Collection;
 @RestController
 @RequestMapping("/directors")
 @RequiredArgsConstructor
+@Validated
 public class DirectorController {
 
     private final DirectorService directorService;
@@ -21,7 +24,7 @@ public class DirectorController {
     }
 
     @GetMapping("/{id}")
-    public Director getById(@PathVariable Long id) {
+    public Director getById(@PathVariable @Positive Long id) {
         return directorService.getById(id);
     }
 
@@ -36,7 +39,7 @@ public class DirectorController {
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable @Positive Long id) {
         directorService.delete(id);
     }
 }

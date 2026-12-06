@@ -29,7 +29,7 @@ public class FilmController {
     }
 
     @GetMapping("/{id}")
-    public Film getById(@PathVariable Long id) {
+    public Film getById(@PathVariable @Positive Long id) {
         return filmService.getById(id);
     }
 
@@ -55,23 +55,23 @@ public class FilmController {
     }
 
     @PutMapping("/{id}/like/{userId}")
-    public void addLike(@PathVariable Long id, @PathVariable Long userId) {
+    public void addLike(@PathVariable  @Positive Long id, @PathVariable  @Positive Long userId) {
         filmService.addLike(id, userId);
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable  @Positive Long id) {
         filmService.delete(id);
     }
 
     @DeleteMapping("/{id}/like/{userId}")
-    public void removeLike(@PathVariable Long id, @PathVariable Long userId) {
+    public void removeLike(@PathVariable  @Positive Long id, @PathVariable  @Positive Long userId) {
         filmService.removeLike(id, userId);
     }
 
     @GetMapping("/director/{directorId}")
     public Collection<Film> getByDirector(
-            @PathVariable Long directorId,
+            @PathVariable @Positive Long directorId,
             @RequestParam(required = false) String sortBy
     ) {
         return filmService.getByDirector(directorId, sortBy);
