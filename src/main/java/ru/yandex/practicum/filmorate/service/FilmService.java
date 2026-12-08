@@ -118,4 +118,10 @@ public class FilmService {
             genreService.getById(genre.getId());
         }
     }
+
+    public Collection<Film> getCommonFilms(long userId, long friendId) {
+        userService.getById(userId);
+        userService.getById(friendId);
+        return filmStorage.findCommonFilms(userId, friendId);
+    }
 }

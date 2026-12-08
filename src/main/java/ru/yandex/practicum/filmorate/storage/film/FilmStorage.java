@@ -21,4 +21,6 @@ public interface FilmStorage {
     void removeLike(Long filmId, Long userId);
 
     Collection<Film> findPopular(int count);
+
+    Collection<Film> findCommonFilms(long userId, long friendId);
 }

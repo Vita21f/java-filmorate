@@ -80,4 +80,15 @@ public class InMemoryFilmStorage implements FilmStorage {
                 .limit(count)
                 .toList();
     }
+
+    @Override
+    public Collection<Film> findCommonFilms(long userId, long friendId) {
+        return findAll().stream()
+                .filter(film -> film.getLikes().contains(userId)
+                        && film.getLikes().contains(friendId))
+                .sorted(Comparator.comparingInt((Film film) -> film.getLikes().size())
+                        .reversed()
+                        .thenComparing(Film::getId))
+                .toList();
+    }
 }
