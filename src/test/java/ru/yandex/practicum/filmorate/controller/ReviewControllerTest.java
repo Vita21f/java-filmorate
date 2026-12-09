@@ -139,7 +139,7 @@ class ReviewControllerTest {
     @Test
     void shouldRejectEmptyContent() throws Exception {
         String json = """
-                {
+                \s{
                     "content": "",
                     "isPositive": true,
                     "userId": %d,
@@ -230,7 +230,7 @@ class ReviewControllerTest {
                 .andExpect(status().isOk());
 
         String json = """
-            {
+            \s{
                 "reviewId": %d,
                 "content": "Новый текст",
                 "isPositive": false
@@ -259,7 +259,7 @@ class ReviewControllerTest {
     @Test
     void shouldRejectReviewWithoutIsPositive() throws Exception {
         String json = """
-            {
+            \s{
                 "content": "Отзыв без типа",
                 "userId": %d,
                 "filmId": %d
@@ -275,7 +275,7 @@ class ReviewControllerTest {
     @Test
     void shouldRejectReviewWithNonexistentUser() throws Exception {
         String json = """
-            {
+            \s{
                 "content": "Тестовый отзыв",
                 "isPositive": true,
                 "userId": 999999,
@@ -292,7 +292,7 @@ class ReviewControllerTest {
     @Test
     void shouldRejectReviewWithNonexistentFilm() throws Exception {
         String json = """
-            {
+            \s{
                 "content": "Тестовый отзыв",
                 "isPositive": true,
                 "userId": %d,
@@ -335,7 +335,7 @@ class ReviewControllerTest {
             throws Exception {
 
         String json = """
-                {
+                \s{
                     "content": "%s",
                     "isPositive": %s,
                     "userId": %d,
