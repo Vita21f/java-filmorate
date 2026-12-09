@@ -96,4 +96,28 @@ public class InMemoryFilmStorage implements FilmStorage {
                 .toList();
     }
 
+    @Override
+    public Collection<Film> search(String query, boolean byTitle, boolean byDirector) {
+        String lowerQuery = query.toLowerCase();
+
+        return films.values().stream()
+                .filter(film -> {
+                    boolean matchesTitle = byTitle && film.getName() != null
+                            && film.getName().toLowerCase().contains(lowerQuery);
+
+                    boolean matchesDirector = byDirector && film.getDirectors().stream()
+                            .anyMatch(director -> director.getName() != null
+                                    && director.getName().toLowerCase().contains(lowerQuery));
+
+                    return matchesTitle || matchesDirector;
+                })
+                .sorted(
+                        Comparator.comparingInt((Film film) -> film.getLikes().size())
+                                .reversed()
+                                .thenComparing(Film::getId)
+                )
+                .toList();
+    }
+
+
 }

@@ -24,4 +24,6 @@ public interface FilmStorage {
 
     Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
 
+    Collection<Film> search(String query, boolean byTitle, boolean byDirector);
+
 }
