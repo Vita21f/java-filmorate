@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -219,6 +220,36 @@ class ReviewControllerTest {
         mockMvc.perform(get("/reviews")
                         .param("filmId", "abc"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturn404ForNegativeUserId() throws Exception {
+        String json = objectMapper.writeValueAsString(Map.of(
+                "content", "Тестовый отзыв",
+                "isPositive", false,
+                "userId", -1,
+                "filmId", filmId
+        ));
+
+        mockMvc.perform(post("/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturn404ForNegativeFilmId() throws Exception {
+        String json = objectMapper.writeValueAsString(Map.of(
+                "content", "Тестовый отзыв",
+                "isPositive", false,
+                "userId", userId,
+                "filmId", -1
+        ));
+
+        mockMvc.perform(post("/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound());
     }
 
     @Test
