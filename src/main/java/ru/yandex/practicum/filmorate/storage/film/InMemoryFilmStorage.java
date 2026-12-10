@@ -82,6 +82,16 @@ public class InMemoryFilmStorage implements FilmStorage {
     }
 
     @Override
+    public Collection<Film> findCommonFilms(long userId, long friendId) {
+        return findAll().stream()
+                .filter(film -> film.getLikes().contains(userId)
+                        && film.getLikes().contains(friendId))
+                .sorted(Comparator.comparingInt((Film film) -> film.getLikes().size())
+                        .reversed()
+                        .thenComparing(Film::getId))
+                .toList();
+    }
+
     public Collection<Film> findFilmsByDirector(Long directorId, String sortBy) {
         Comparator<Film> comparator = "year".equals(sortBy)
                 ? Comparator.comparing(Film::getReleaseDate).thenComparing(Film::getId)

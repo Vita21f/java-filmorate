@@ -69,6 +69,13 @@ public class FilmController {
         filmService.removeLike(id, userId);
     }
 
+    @GetMapping("/common")
+    public Collection<Film> getCommonFilms(
+            @RequestParam long userId,
+            @RequestParam long friendId) {
+        return filmService.getCommonFilms(userId, friendId);
+    }
+
     @GetMapping("/director/{directorId}")
     public Collection<Film> getByDirector(
             @PathVariable @Positive Long directorId,

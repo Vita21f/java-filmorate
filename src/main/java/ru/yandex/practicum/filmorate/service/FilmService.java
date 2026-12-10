@@ -136,6 +136,12 @@ public class FilmService {
 
     }
 
+    public Collection<Film> getCommonFilms(long userId, long friendId) {
+        userService.getById(userId);
+        userService.getById(friendId);
+        return filmStorage.findCommonFilms(userId, friendId);
+    }
+
     public Collection<Film> getByDirector(Long directorId, String sortBy) {
         directorService.getById(directorId);
 
