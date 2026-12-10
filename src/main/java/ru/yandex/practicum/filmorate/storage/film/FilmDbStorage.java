@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.mapper.FilmRowMapper;
 import ru.yandex.practicum.filmorate.mapper.GenreRowMapper;
+import ru.yandex.practicum.filmorate.model.Director;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
 
@@ -82,15 +83,15 @@ public class FilmDbStorage implements FilmStorage {
     @Transactional
     public Film create(Film film) {
         String sql = """
-            INSERT INTO films (
-                name,
-                description,
-                release_date,
-                duration,
-                mpa_id
-            )
-            VALUES (?, ?, ?, ?, ?)
-            """;
+                INSERT INTO films (
+                    name,
+                    description,
+                    release_date,
+                    duration,
+                    mpa_id
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -118,6 +119,7 @@ public class FilmDbStorage implements FilmStorage {
         Long filmId = generatedId.longValue();
 
         saveGenres(filmId, film.getGenres());
+        saveFilmDirectors(filmId, film.getDirectors());
 
         film.setId(filmId);
 
@@ -133,14 +135,14 @@ public class FilmDbStorage implements FilmStorage {
     @Transactional
     public Film update(Film film) {
         String sql = """
-            UPDATE films
-            SET name = ?,
-                description = ?,
-                release_date = ?,
-                duration = ?,
-                mpa_id = ?
-            WHERE id = ?
-            """;
+                UPDATE films
+                SET name = ?,
+                    description = ?,
+                    release_date = ?,
+                    duration = ?,
+                    mpa_id = ?
+                WHERE id = ?
+                """;
 
         int updatedRows = jdbc.update(
                 sql,
@@ -165,6 +167,13 @@ public class FilmDbStorage implements FilmStorage {
 
         saveGenres(film.getId(), film.getGenres());
 
+        jdbc.update(
+                "DELETE FROM film_directors WHERE film_id = ?",
+                film.getId()
+        );
+
+        saveFilmDirectors(film.getId(), film.getDirectors());
+
         return findById(film.getId())
                 .orElseThrow(() ->
                         new IllegalStateException(
@@ -183,10 +192,10 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public void addLike(Long filmId, Long userId) {
         String sql = """
-            MERGE INTO likes (film_id, user_id)
-            KEY (film_id, user_id)
-            VALUES (?, ?)
-            """;
+                MERGE INTO likes (film_id, user_id)
+                KEY (film_id, user_id)
+                VALUES (?, ?)
+                """;
 
         jdbc.update(sql, filmId, userId);
     }
@@ -194,9 +203,9 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public void removeLike(Long filmId, Long userId) {
         String sql = """
-            DELETE FROM likes
-            WHERE film_id = ? AND user_id = ?
-            """;
+                DELETE FROM likes
+                WHERE film_id = ? AND user_id = ?
+                """;
 
         jdbc.update(sql, filmId, userId);
     }
@@ -204,14 +213,14 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public Collection<Film> findPopular(int count) {
         String sql = SELECT_FILMS + """
-             LEFT JOIN (
-                 SELECT film_id, COUNT(*) AS likes_count
-                 FROM likes
-                 GROUP BY film_id
-             ) AS popularity ON popularity.film_id = f.id
-             ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
-             LIMIT ?
-            """;
+                 LEFT JOIN (
+                     SELECT film_id, COUNT(*) AS likes_count
+                     FROM likes
+                     GROUP BY film_id
+                 ) AS popularity ON popularity.film_id = f.id
+                 ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
+                 LIMIT ?
+                """;
 
         List<Film> films = jdbc.query(sql, mapper, count);
         loadRelations(films);
@@ -252,12 +261,23 @@ public class FilmDbStorage implements FilmStorage {
 
     private void saveGenres(Long filmId, Collection<Genre> genres) {
         String sql = """
-            INSERT INTO film_genres (film_id, genre_id)
-            VALUES (?, ?)
-            """;
+                INSERT INTO film_genres (film_id, genre_id)
+                VALUES (?, ?)
+                """;
 
         for (Genre genre : genres) {
             jdbc.update(sql, filmId, genre.getId());
+        }
+    }
+
+    private void saveFilmDirectors(Long filmId, Collection<Director> directors) {
+        String sql = """
+                INSERT INTO film_directors (film_id, director_id)
+                VALUES (?, ?)
+                """;
+
+        for (Director director : directors) {
+            jdbc.update(sql, filmId, director.getId());
         }
     }
 
@@ -271,6 +291,7 @@ public class FilmDbStorage implements FilmStorage {
         for (Film film : films) {
             film.getGenres().clear();
             film.getLikes().clear();
+            film.getDirectors().clear();
             filmsById.put(film.getId(), film);
         }
 
@@ -282,12 +303,12 @@ public class FilmDbStorage implements FilmStorage {
         Object[] filmIds = filmsById.keySet().toArray();
 
         String genresSql = """
-            SELECT fg.film_id, g.id, g.name
-            FROM film_genres AS fg
-            JOIN genres AS g ON fg.genre_id = g.id
-            WHERE fg.film_id IN (%s)
-            ORDER BY fg.film_id, g.id
-            """.formatted(placeholders);
+                SELECT fg.film_id, g.id, g.name
+                FROM film_genres AS fg
+                JOIN genres AS g ON fg.genre_id = g.id
+                WHERE fg.film_id IN (%s)
+                ORDER BY fg.film_id, g.id
+                """.formatted(placeholders);
 
         jdbc.query(genresSql, (RowCallbackHandler) rs -> {
             Long filmId = rs.getLong("film_id");
@@ -297,10 +318,10 @@ public class FilmDbStorage implements FilmStorage {
         }, filmIds);
 
         String likesSql = """
-            SELECT film_id, user_id
-            FROM likes
-            WHERE film_id IN (%s)
-            """.formatted(placeholders);
+                SELECT film_id, user_id
+                FROM likes
+                WHERE film_id IN (%s)
+                """.formatted(placeholders);
 
         jdbc.query(likesSql, (RowCallbackHandler) rs -> {
             Long filmId = rs.getLong("film_id");
@@ -308,5 +329,47 @@ public class FilmDbStorage implements FilmStorage {
 
             filmsById.get(filmId).getLikes().add(userId);
         }, filmIds);
+
+        String directorsSql = """
+                SELECT fd.film_id, d.id, d.name
+                FROM film_directors AS fd
+                JOIN directors AS d ON fd.director_id = d.id
+                WHERE fd.film_id IN (%s)
+                ORDER BY fd.film_id, d.id
+                """.formatted(placeholders);
+
+        jdbc.query(directorsSql, (RowCallbackHandler) rs -> {
+            Long filmId = rs.getLong("film_id");
+            Director director = new Director(rs.getLong("id"), rs.getString("name"));
+
+            filmsById.get(filmId).getDirectors().add(director);
+        }, filmIds);
     }
+
+    @Override
+    public Collection<Film> findFilmsByDirector(Long directorId, String sortBy) {
+        String orderBy;
+
+        if ("year".equals(sortBy)) {
+            orderBy = "f.release_date, f.id";
+        } else {
+            orderBy = "COALESCE(popularity.likes_count, 0) DESC, f.id";
+        }
+
+        String sql = SELECT_FILMS + """
+                JOIN film_directors AS fd ON fd.film_id = f.id
+                LEFT JOIN (
+                    SELECT film_id, COUNT(*) AS likes_count
+                    FROM likes
+                    GROUP BY film_id
+                ) AS popularity ON popularity.film_id = f.id
+                WHERE fd.director_id = ?
+                ORDER BY """ + " " + orderBy;
+
+        List<Film> films = jdbc.query(sql, mapper, directorId);
+        loadRelations(films);
+
+        return films;
+    }
+
 }

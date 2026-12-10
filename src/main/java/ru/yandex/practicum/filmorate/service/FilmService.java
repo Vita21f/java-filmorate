@@ -8,6 +8,7 @@ import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
 import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
+import ru.yandex.practicum.filmorate.model.Director;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -19,18 +20,22 @@ public class FilmService {
     private final UserService userService;
     private final MpaService mpaService;
     private final GenreService genreService;
+    private final DirectorService directorService;
+
 
     @Autowired
     public FilmService(
             @Qualifier("filmDbStorage") FilmStorage filmStorage,
             UserService userService,
             MpaService mpaService,
-            GenreService genreService
+            GenreService genreService,
+            DirectorService directorService
     ) {
         this.filmStorage = filmStorage;
         this.userService = userService;
         this.mpaService = mpaService;
         this.genreService = genreService;
+        this.directorService = directorService;
     }
 
     public Collection<Film> findAll() {
@@ -62,6 +67,9 @@ public class FilmService {
 
         oldFilm.getGenres().clear();
         oldFilm.getGenres().addAll(newFilm.getGenres());
+        oldFilm.getDirectors().clear();
+        oldFilm.getDirectors().addAll(newFilm.getDirectors());
+
 
         return filmStorage.update(oldFilm);
     }
@@ -117,5 +125,29 @@ public class FilmService {
 
             genreService.getById(genre.getId());
         }
+
+        for (Director director : film.getDirectors()) {
+            if (director == null || director.getId() == null) {
+                throw new ValidationException("Необходимо указать идентификатор режиссёра");
+            }
+
+            directorService.getById(director.getId());
+        }
+
     }
+
+    public Collection<Film> getByDirector(Long directorId, String sortBy) {
+        directorService.getById(directorId);
+
+        if (sortBy == null) {
+            throw new ValidationException("Параметр sortBy обязателен: year или likes");
+        }
+
+        if (!"year".equals(sortBy) && !"likes".equals(sortBy)) {
+            throw new ValidationException("sortBy может принимать значения: year или likes");
+        }
+
+        return filmStorage.findFilmsByDirector(directorId, sortBy);
+    }
+
 }
