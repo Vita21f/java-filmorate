@@ -23,4 +23,6 @@ public interface FilmStorage {
     Collection<Film> findPopular(int count);
 
     Collection<Film> findCommonFilms(long userId, long friendId);
+
+    Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
 }
