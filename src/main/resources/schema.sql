@@ -104,7 +104,6 @@ CREATE TABLE IF NOT EXISTS review_ratings (
     rating SMALLINT NOT NULL,
 
     PRIMARY KEY (review_id, user_id),
-
     CONSTRAINT fk_review_ratings_review
     FOREIGN KEY (review_id) REFERENCES reviews (review_id)
     ON DELETE CASCADE,
@@ -115,4 +114,18 @@ CREATE TABLE IF NOT EXISTS review_ratings (
 
     CONSTRAINT chk_review_rating
     CHECK (rating IN (-1, 1))
-    );
+);
+
+
+CREATE TABLE IF NOT EXISTS directors (
+        id   SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS film_directors (
+    film_id     INT NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+    director_id INT NOT NULL REFERENCES directors(id) ON DELETE CASCADE,
+    PRIMARY KEY (film_id, director_id)
+);
+
+
