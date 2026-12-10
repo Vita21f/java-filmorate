@@ -219,6 +219,37 @@ public class FilmDbStorage implements FilmStorage {
         return films;
     }
 
+    @Override
+    public Collection<Film> findRecommendations(Long id) {
+        String sql = SELECT_FILMS + """
+        WHERE f.id IN (
+            SELECT film_id
+            FROM likes
+            WHERE user_id IN (
+                SELECT user_id
+                FROM (
+                    SELECT peer.user_id,
+                           DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS place
+                    FROM likes mine
+                    JOIN likes peer ON peer.film_id = mine.film_id
+                    WHERE mine.user_id = ?
+                      AND peer.user_id <> mine.user_id
+                    GROUP BY peer.user_id
+                ) ranked
+                WHERE place = 1
+            )
+        )
+        AND f.id NOT IN (
+            SELECT film_id FROM likes WHERE user_id = ?
+        )
+        ORDER BY f.id
+        """;
+
+        List<Film> films = jdbc.query(sql, mapper, id, id);
+        loadRelations(films);
+        return films;
+    }
+
     private void saveGenres(Long filmId, Collection<Genre> genres) {
         String sql = """
             INSERT INTO film_genres (film_id, genre_id)

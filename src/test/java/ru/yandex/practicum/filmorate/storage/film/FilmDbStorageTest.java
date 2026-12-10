@@ -497,4 +497,89 @@ class FilmDbStorageTest {
 
         return userStorage.create(user);
     }
+
+    @Test
+    void findRecommendations_shouldReturnEmpty_whenUserHasNoLikes() {
+        filmStorage.create(newFilm("Фильм", 1L));
+        User user = createUser("anna");
+
+        assertThat(filmStorage.findRecommendations(user.getId())).isEmpty();
+    }
+
+    @Test
+    void findRecommendations_shouldReturnEmpty_whenUsersHaveNoCommonLikes() {
+        User user = createUser("anna");
+        User user2 = createUser("boris");
+        Film first = filmStorage.create(newFilm("Первый", 1L));
+        Film second = filmStorage.create(newFilm("Второй", 1L));
+
+        filmStorage.addLike(first.getId(), user.getId());
+        filmStorage.addLike(second.getId(), user2.getId());
+        assertThat(filmStorage.findRecommendations(user.getId())).isEmpty();
+    }
+
+    @Test
+    void findRecommendations_shouldIncludeFilmsFromAllEquallySimilarUsers() {
+        User user = createUser("anna");
+        User user2 = createUser("boris");
+        User user3 = createUser("ivan");
+        Film first = filmStorage.create(newFilm("Первый", 1L));
+        Film second = filmStorage.create(newFilm("Второй", 1L));
+        Film third = filmStorage.create(newFilm("Третий", 1L));
+
+        filmStorage.addLike(first.getId(), user.getId());
+        filmStorage.addLike(first.getId(), user2.getId());
+        filmStorage.addLike(second.getId(), user2.getId());
+        filmStorage.addLike(third.getId(), user3.getId());
+        filmStorage.addLike(first.getId(), user3.getId());
+        assertThat(filmStorage.findRecommendations(user.getId())).extracting(Film::getId).containsExactlyInAnyOrder(second.getId(), third.getId());
+    }
+
+    @Test
+    void findRecommendations_shouldReturnEmpty_whenAllCandidateFilmsAreAlreadyLiked() {
+        User user = createUser("anna");
+        User user2 = createUser("boris");
+        Film first = filmStorage.create(newFilm("Первый", 1L));
+        Film second = filmStorage.create(newFilm("Второй", 1L));
+
+        filmStorage.addLike(first.getId(), user.getId());
+        filmStorage.addLike(first.getId(), user2.getId());
+        filmStorage.addLike(second.getId(), user2.getId());
+        filmStorage.addLike(second.getId(), user.getId());
+        assertThat(filmStorage.findRecommendations(user.getId())).isEmpty();
+    }
+
+    @Test
+    void findRecommendations_shouldExcludeTargetUserFromSimilaritySearch() {
+        User user = createUser("anna");
+        User user2 = createUser("boris");
+
+        Film first = filmStorage.create(newFilm("Первый", 1L));
+        Film second = filmStorage.create(newFilm("Второй", 1L));
+        Film third = filmStorage.create(newFilm("Третий", 1L));
+
+        filmStorage.addLike(first.getId(), user.getId());
+        filmStorage.addLike(second.getId(), user.getId());
+        filmStorage.addLike(first.getId(), user2.getId());
+        filmStorage.addLike(third.getId(), user2.getId());
+
+        assertThat(filmStorage.findRecommendations(user.getId())).extracting(Film::getId).containsExactlyInAnyOrder(third.getId());
+    }
+
+    @Test
+    void findRecommendations_shouldReturnEachFilmOnlyOnce() {
+        User user = createUser("anna");
+        User user2 = createUser("boris");
+        User user3 = createUser("ivan");
+        Film first = filmStorage.create(newFilm("Первый", 1L));
+        Film second = filmStorage.create(newFilm("Второй", 1L));
+
+        filmStorage.addLike(first.getId(), user.getId());
+        filmStorage.addLike(first.getId(), user2.getId());
+        filmStorage.addLike(first.getId(), user3.getId());
+        filmStorage.addLike(second.getId(), user2.getId());
+        filmStorage.addLike(second.getId(), user3.getId());
+        assertThat(filmStorage.findRecommendations(user.getId())).extracting(Film::getId).containsExactlyInAnyOrder(second
+                .getId());
+    }
 }
