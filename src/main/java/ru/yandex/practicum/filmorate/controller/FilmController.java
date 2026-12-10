@@ -34,8 +34,12 @@ public class FilmController {
     }
 
     @GetMapping("/popular")
-    public Collection<Film> getPopular(@Positive @RequestParam(defaultValue = "10") int count) {
-        return filmService.getPopular(count);
+    public Collection<Film> getPopular(
+            @Positive @RequestParam(defaultValue = "10") int count,
+            @Positive @RequestParam(required = false) Integer genreId,
+            @Positive @RequestParam(required = false) Integer year
+    ) {
+        return filmService.getPopular(count, genreId, year);
     }
 
     @PostMapping
