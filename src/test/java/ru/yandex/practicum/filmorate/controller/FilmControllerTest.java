@@ -32,10 +32,12 @@ class FilmControllerTest {
 
         when(mpaService.getById(1L)).thenReturn(mpa);
 
+        InMemoryFilmStorage filmStorage = new InMemoryFilmStorage();
+
         controller = new FilmController(
                 new FilmService(
-                        new InMemoryFilmStorage(),
-                        new UserService(new InMemoryUserStorage()),
+                        filmStorage,
+                        new UserService(new InMemoryUserStorage(), filmStorage),
                         mpaService,
                         genreService,
                         directorService
