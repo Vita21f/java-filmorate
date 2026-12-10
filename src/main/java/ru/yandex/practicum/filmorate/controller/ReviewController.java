@@ -1,6 +1,8 @@
 package ru.yandex.practicum.filmorate.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import ru.yandex.practicum.filmorate.model.Review;
 import ru.yandex.practicum.filmorate.service.ReviewService;
@@ -8,6 +10,7 @@ import ru.yandex.practicum.filmorate.service.ReviewService;
 import java.util.List;
 
 @RestController
+@Validated
 @RequestMapping("/reviews")
 public class ReviewController {
 
@@ -28,7 +31,7 @@ public class ReviewController {
     }
 
     @GetMapping("/{id}")
-    public Review getById(@PathVariable Long id) {
+    public Review getById(@PathVariable @Positive Long id) {
         return reviewService.getById(id);
     }
 
@@ -41,38 +44,38 @@ public class ReviewController {
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable @Positive Long id) {
         reviewService.delete(id);
     }
 
     @PutMapping("/{id}/like/{userId}")
     public void addLike(
-            @PathVariable Long id,
-            @PathVariable Long userId
+            @PathVariable @Positive Long id,
+            @PathVariable @Positive Long userId
     ) {
         reviewService.addLike(id, userId);
     }
 
     @PutMapping("/{id}/dislike/{userId}")
     public void addDislike(
-            @PathVariable Long id,
-            @PathVariable Long userId
+            @PathVariable @Positive Long id,
+            @PathVariable @Positive Long userId
     ) {
         reviewService.addDislike(id, userId);
     }
 
     @DeleteMapping("/{id}/like/{userId}")
     public void removeLike(
-            @PathVariable Long id,
-            @PathVariable Long userId
+            @PathVariable @Positive Long id,
+            @PathVariable @Positive Long userId
     ) {
         reviewService.removeLike(id, userId);
     }
 
     @DeleteMapping("/{id}/dislike/{userId}")
     public void removeDislike(
-            @PathVariable Long id,
-            @PathVariable Long userId
+            @PathVariable @Positive Long id,
+            @PathVariable @Positive Long userId
     ) {
         reviewService.removeDislike(id, userId);
     }

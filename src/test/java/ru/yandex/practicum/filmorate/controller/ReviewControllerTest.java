@@ -362,6 +362,129 @@ class ReviewControllerTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void shouldRejectNegativeReviewId() throws Exception {
+        mockMvc.perform(get("/reviews/{id}", -1))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldRejectNegativeVoterId() throws Exception {
+        long reviewId = createReview("Хороший фильм", true);
+
+        mockMvc.perform(put("/reviews/{id}/like/{userId}",
+                        reviewId, -1))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldRejectZeroReviewIdOnDelete() throws Exception {
+        mockMvc.perform(delete("/reviews/{id}", 0))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldKeepReviewWhenVoterIsDeleted() throws Exception {
+        long reviewId = createReview("Хороший фильм", true);
+
+        mockMvc.perform(put("/reviews/{id}/like/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reviews/{id}", reviewId))
+                .andExpect(jsonPath("$.useful").value(1));
+
+        mockMvc.perform(delete("/users/{id}", voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reviews/{id}", reviewId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.useful").value(0))
+                .andExpect(jsonPath("$.userId").value(userId));
+    }
+
+    @Test
+    void shouldPreserveDislikeWhenRemovingLike() throws Exception {
+        long reviewId = createReview("Плохой фильм", false);
+
+        mockMvc.perform(put("/reviews/{id}/dislike/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/reviews/{id}/like/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/reviews/{id}/like/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reviews/{id}", reviewId))
+                .andExpect(jsonPath("$.useful").value(-1));
+
+        mockMvc.perform(delete("/reviews/{id}/dislike/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/reviews/{id}/dislike/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/reviews/{id}", reviewId))
+                .andExpect(jsonPath("$.useful").value(0));
+    }
+
+    @Test
+    void shouldRespectDefaultCountAndLimit() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            createReview("Отзыв " + i, true);
+        }
+
+        mockMvc.perform(get("/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(10));
+
+        mockMvc.perform(get("/reviews")
+                        .param("count", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5));
+
+        mockMvc.perform(get("/reviews")
+                        .param("count", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(12));
+    }
+
+    @Test
+    void shouldNotChangeAuthorFilmOrUsefulOnUpdate() throws Exception {
+        long reviewId = createReview("Исходный отзыв", true);
+        Long anotherFilmId = createFilm("Другой фильм");
+
+        mockMvc.perform(put("/reviews/{id}/like/{userId}",
+                        reviewId, voterId))
+                .andExpect(status().isOk());
+
+        String json = objectMapper.writeValueAsString(Map.of(
+                "reviewId", reviewId,
+                "content", "Изменённый отзыв",
+                "isPositive", false,
+                "userId", voterId,
+                "filmId", anotherFilmId,
+                "useful", 999
+        ));
+
+        mockMvc.perform(put("/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content")
+                        .value("Изменённый отзыв"))
+                .andExpect(jsonPath("$.isPositive").value(false))
+                .andExpect(jsonPath("$.userId").value(userId))
+                .andExpect(jsonPath("$.filmId").value(filmId))
+                .andExpect(jsonPath("$.useful").value(1));
+    }
+
     private long createReview(String content, boolean positive)
             throws Exception {
 
