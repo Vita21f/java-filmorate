@@ -89,13 +89,33 @@ public class FilmService {
     }
 
     public Collection<Film> getPopular(int count) {
+        return getPopular(count, null, null);
+    }
+
+    public Collection<Film> getPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
         if (count < 0) {
             throw new ValidationException(
                     "Количество фильмов не может быть отрицательным"
             );
         }
 
-        return filmStorage.findPopular(count);
+        if (genreId != null && genreId <= 0) {
+            throw new ValidationException(
+                    "Идентификатор жанра должен быть положительным"
+            );
+        }
+
+        if (year != null && year <= 0) {
+            throw new ValidationException(
+                    "Год выпуска должен быть положительным"
+            );
+        }
+
+        return filmStorage.findPopular(count, genreId, year);
     }
 
     public void delete(Long id) {

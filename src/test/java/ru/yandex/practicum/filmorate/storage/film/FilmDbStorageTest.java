@@ -487,6 +487,90 @@ class FilmDbStorageTest {
         assertThat(filmStorage.findPopular(0)).isEmpty();
     }
 
+    @Test
+    void findPopular_shouldFilterByGenre() {
+        Film comedy = filmStorage.create(
+                newFilm("Комедия", 1L, 1L)
+        );
+
+        Film drama = filmStorage.create(
+                newFilm("Драма", 1L, 2L)
+        );
+
+        Film anotherDrama = filmStorage.create(
+                newFilm("Вторая драма", 1L, 2L)
+        );
+
+        User user = createUser("genreUser");
+        filmStorage.addLike(anotherDrama.getId(), user.getId());
+
+        assertThat(filmStorage.findPopular(10, 2, null))
+                .extracting(Film::getId)
+                .containsExactly(anotherDrama.getId(), drama.getId());
+
+        assertThat(filmStorage.findPopular(10, 1, null))
+                .extracting(Film::getId)
+                .containsExactly(comedy.getId());
+    }
+
+    @Test
+    void findPopular_shouldFilterByYear() {
+        Film oldFilm = filmStorage.create(
+                newFilm("Фильм 2014", 1L)
+        );
+
+        Film recentFilm = newFilm("Фильм 2020", 1L);
+        recentFilm.setReleaseDate(LocalDate.of(2020, 5, 15));
+        recentFilm = filmStorage.create(recentFilm);
+
+        User user = createUser("yearUser");
+        filmStorage.addLike(oldFilm.getId(), user.getId());
+
+        assertThat(filmStorage.findPopular(10, null, 2014))
+                .extracting(Film::getId)
+                .containsExactly(oldFilm.getId());
+
+        assertThat(filmStorage.findPopular(10, null, 2020))
+                .extracting(Film::getId)
+                .containsExactly(recentFilm.getId());
+    }
+
+    @Test
+    void findPopular_shouldCombineFiltersAndLimit() {
+        Film drama2014 = filmStorage.create(
+                newFilm("Драма 2014", 1L, 2L)
+        );
+
+        Film thriller2014 = filmStorage.create(
+                newFilm("Триллер 2014", 1L, 4L)
+        );
+
+        Film drama2020 = newFilm("Драма 2020", 1L, 2L);
+        drama2020.setReleaseDate(LocalDate.of(2020, 6, 1));
+        drama2020 = filmStorage.create(drama2020);
+
+        User user = createUser("combinedUser");
+        filmStorage.addLike(thriller2014.getId(), user.getId());
+
+        assertThat(filmStorage.findPopular(10, 2, 2014))
+                .extracting(Film::getId)
+                .containsExactly(drama2014.getId());
+
+        assertThat(filmStorage.findPopular(10, 4, 2014))
+                .extracting(Film::getId)
+                .containsExactly(thriller2014.getId());
+
+        assertThat(filmStorage.findPopular(10, 2, 2020))
+                .extracting(Film::getId)
+                .containsExactly(drama2020.getId());
+
+        assertThat(filmStorage.findPopular(10, 4, 2020))
+                .isEmpty();
+
+        assertThat(filmStorage.findPopular(1, 2, null))
+                .hasSize(1);
+    }
+
     private User createUser(String login) {
         User user = new User();
 

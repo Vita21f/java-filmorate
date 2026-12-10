@@ -20,8 +20,11 @@ public interface FilmStorage {
 
     void removeLike(Long filmId, Long userId);
 
-    Collection<Film> findPopular(int count);
+    default Collection<Film> findPopular(int count) {
+        return findPopular(count, null, null);
+    }
+
+    Collection<Film> findPopular(int count, Integer genreId, Integer year);
 
     Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
-
 }

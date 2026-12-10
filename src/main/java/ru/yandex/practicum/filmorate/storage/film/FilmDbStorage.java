@@ -83,15 +83,15 @@ public class FilmDbStorage implements FilmStorage {
     @Transactional
     public Film create(Film film) {
         String sql = """
-                INSERT INTO films (
-                    name,
-                    description,
-                    release_date,
-                    duration,
-                    mpa_id
-                )
-                VALUES (?, ?, ?, ?, ?)
-                """;
+            INSERT INTO films (
+                name,
+                description,
+                release_date,
+                duration,
+                mpa_id
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """;
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -135,14 +135,14 @@ public class FilmDbStorage implements FilmStorage {
     @Transactional
     public Film update(Film film) {
         String sql = """
-                UPDATE films
-                SET name = ?,
-                    description = ?,
-                    release_date = ?,
-                    duration = ?,
-                    mpa_id = ?
-                WHERE id = ?
-                """;
+            UPDATE films
+            SET name = ?,
+                description = ?,
+                release_date = ?,
+                duration = ?,
+                mpa_id = ?
+            WHERE id = ?
+            """;
 
         int updatedRows = jdbc.update(
                 sql,
@@ -192,10 +192,10 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public void addLike(Long filmId, Long userId) {
         String sql = """
-                MERGE INTO likes (film_id, user_id)
-                KEY (film_id, user_id)
-                VALUES (?, ?)
-                """;
+            MERGE INTO likes (film_id, user_id)
+            KEY (film_id, user_id)
+            VALUES (?, ?)
+            """;
 
         jdbc.update(sql, filmId, userId);
     }
@@ -203,26 +203,67 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public void removeLike(Long filmId, Long userId) {
         String sql = """
-                DELETE FROM likes
-                WHERE film_id = ? AND user_id = ?
-                """;
+            DELETE FROM likes
+            WHERE film_id = ? AND user_id = ?
+            """;
 
         jdbc.update(sql, filmId, userId);
     }
 
     @Override
-    public Collection<Film> findPopular(int count) {
-        String sql = SELECT_FILMS + """
-                 LEFT JOIN (
-                     SELECT film_id, COUNT(*) AS likes_count
-                     FROM likes
-                     GROUP BY film_id
-                 ) AS popularity ON popularity.film_id = f.id
-                 ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
-                 LIMIT ?
-                """;
+    public Collection<Film> findPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
+        StringBuilder sql = new StringBuilder(SELECT_FILMS);
 
-        List<Film> films = jdbc.query(sql, mapper, count);
+        sql.append("""
+            LEFT JOIN (
+                SELECT film_id, COUNT(*) AS likes_count
+                FROM likes
+                GROUP BY film_id
+            ) AS popularity ON popularity.film_id = f.id
+            WHERE 1 = 1
+            """);
+
+        List<Object> parameters = new ArrayList<>();
+
+        if (genreId != null) {
+            sql.append("""
+                AND EXISTS (
+                    SELECT 1
+                    FROM film_genres AS fg
+                    WHERE fg.film_id = f.id
+                      AND fg.genre_id = ?
+                )
+                """);
+
+            parameters.add(genreId);
+        }
+
+        if (year != null) {
+            sql.append("""
+                AND EXTRACT(YEAR FROM f.release_date) = ?
+                """);
+
+            parameters.add(year);
+        }
+
+        sql.append("""
+            ORDER BY COALESCE(popularity.likes_count, 0) DESC,
+                     f.id ASC
+            LIMIT ?
+            """);
+
+        parameters.add(count);
+
+        List<Film> films = jdbc.query(
+                sql.toString(),
+                mapper,
+                parameters.toArray()
+        );
+
         loadRelations(films);
 
         return films;
@@ -230,9 +271,9 @@ public class FilmDbStorage implements FilmStorage {
 
     private void saveGenres(Long filmId, Collection<Genre> genres) {
         String sql = """
-                INSERT INTO film_genres (film_id, genre_id)
-                VALUES (?, ?)
-                """;
+            INSERT INTO film_genres (film_id, genre_id)
+            VALUES (?, ?)
+            """;
 
         for (Genre genre : genres) {
             jdbc.update(sql, filmId, genre.getId());
@@ -272,12 +313,12 @@ public class FilmDbStorage implements FilmStorage {
         Object[] filmIds = filmsById.keySet().toArray();
 
         String genresSql = """
-                SELECT fg.film_id, g.id, g.name
-                FROM film_genres AS fg
-                JOIN genres AS g ON fg.genre_id = g.id
-                WHERE fg.film_id IN (%s)
-                ORDER BY fg.film_id, g.id
-                """.formatted(placeholders);
+            SELECT fg.film_id, g.id, g.name
+            FROM film_genres AS fg
+            JOIN genres AS g ON fg.genre_id = g.id
+            WHERE fg.film_id IN (%s)
+            ORDER BY fg.film_id, g.id
+            """.formatted(placeholders);
 
         jdbc.query(genresSql, (RowCallbackHandler) rs -> {
             Long filmId = rs.getLong("film_id");
@@ -287,10 +328,10 @@ public class FilmDbStorage implements FilmStorage {
         }, filmIds);
 
         String likesSql = """
-                SELECT film_id, user_id
-                FROM likes
-                WHERE film_id IN (%s)
-                """.formatted(placeholders);
+            SELECT film_id, user_id
+            FROM likes
+            WHERE film_id IN (%s)
+            """.formatted(placeholders);
 
         jdbc.query(likesSql, (RowCallbackHandler) rs -> {
             Long filmId = rs.getLong("film_id");
