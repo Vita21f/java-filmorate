@@ -82,3 +82,15 @@ CREATE TABLE IF NOT EXISTS friendship (
        CHECK (status IN ('PENDING', 'CONFIRMED'))
 );
 
+CREATE TABLE IF NOT EXISTS directors (
+        id   SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS film_directors (
+    film_id     INT NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+    director_id INT NOT NULL REFERENCES directors(id) ON DELETE CASCADE,
+    PRIMARY KEY (film_id, director_id)
+);
+
+
