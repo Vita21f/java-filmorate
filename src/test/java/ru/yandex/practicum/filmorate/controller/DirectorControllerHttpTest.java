@@ -9,12 +9,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ActiveProfiles("test")
+@Transactional
 @SpringBootTest
 @AutoConfigureMockMvc
 class DirectorControllerHttpTest {
@@ -160,4 +164,29 @@ class DirectorControllerHttpTest {
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
         return node.get("id").asLong();
     }
+
+    @Test
+    void updateDirector_negativeId_returns400() throws Exception {
+        mockMvc.perform(put("/directors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\": -1, \"name\": \"Нолан\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateDirector_zeroId_returns400() throws Exception {
+        mockMvc.perform(put("/directors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\": 0, \"name\": \"Нолан\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateDirector_nonexistentId_returns404() throws Exception {
+        mockMvc.perform(put("/directors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\": 999999, \"name\": \"Нолан\"}"))
+                .andExpect(status().isNotFound());
+    }
+
 }
