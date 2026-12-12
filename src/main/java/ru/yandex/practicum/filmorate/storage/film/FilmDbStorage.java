@@ -341,4 +341,62 @@ public class FilmDbStorage implements FilmStorage {
         return films;
     }
 
+    @Override
+    public Collection<Film> search(String query, boolean byTitle, boolean byDirector) {
+        String pattern = "%" + escapeLike(query) + "%";
+        List<Object> params = new ArrayList<>();
+
+        String where;
+        if (byTitle && byDirector) {
+            where = """
+                    WHERE (
+                        LOWER(f.name) LIKE LOWER(?) ESCAPE '\\'
+                        OR EXISTS (
+                            SELECT 1
+                            FROM film_directors AS fd
+                            JOIN directors AS d ON d.id = fd.director_id
+                            WHERE fd.film_id = f.id AND LOWER(d.name) LIKE LOWER(?) ESCAPE '\\'
+                        )
+                    )
+                    """;
+            params.add(pattern);
+            params.add(pattern);
+        } else if (byTitle) {
+            where = """
+                    WHERE LOWER(f.name) LIKE LOWER(?) ESCAPE '\\'
+                    """;
+            params.add(pattern);
+        } else {
+            where = """
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM film_directors AS fd
+                        JOIN directors AS d ON d.id = fd.director_id
+                        WHERE fd.film_id = f.id AND LOWER(d.name) LIKE LOWER(?) ESCAPE '\\'
+                    )
+                    """;
+            params.add(pattern);
+        }
+
+        String sql = SELECT_FILMS + """
+                LEFT JOIN (
+                    SELECT film_id, COUNT(*) AS likes_count
+                    FROM likes
+                    GROUP BY film_id
+                ) AS popularity ON popularity.film_id = f.id
+                """ + where + """
+                ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
+                """;
+
+        List<Film> films = jdbc.query(sql, mapper, params.toArray());
+        loadRelations(films);
+
+        return films;
+    }
+
+    private String escapeLike(String query) {
+        return query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+
 }

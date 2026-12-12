@@ -139,15 +139,19 @@ public class FilmService {
     public Collection<Film> getByDirector(Long directorId, String sortBy) {
         directorService.getById(directorId);
 
-        if (sortBy == null) {
-            throw new ValidationException("Параметр sortBy обязателен: year или likes");
-        }
+        String effectiveSortBy = (sortBy == null || sortBy.isBlank())
+                ? "likes"
+                : sortBy.toLowerCase();
 
-        if (!"year".equals(sortBy) && !"likes".equals(sortBy)) {
+        if (!"year".equals(effectiveSortBy) && !"likes".equals(effectiveSortBy)) {
             throw new ValidationException("sortBy может принимать значения: year или likes");
         }
 
-        return filmStorage.findFilmsByDirector(directorId, sortBy);
+        return filmStorage.findFilmsByDirector(directorId, effectiveSortBy);
+    }
+
+    public Collection<Film> search(String query, boolean byTitle, boolean byDirector) {
+        return filmStorage.search(query, byTitle, byDirector);
     }
 
 }
