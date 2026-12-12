@@ -2,17 +2,20 @@ package ru.yandex.practicum.filmorate.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.concurrent.atomic.AtomicLong;
-import static org.hamcrest.Matchers.hasSize;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -21,6 +24,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@ActiveProfiles("test")
+@Transactional
 @AutoConfigureMockMvc
 class SearchHttpTest {
 
@@ -85,10 +90,11 @@ class SearchHttpTest {
         long d2 = createDirector("Смирнова " + tag);
         createFilmWithDirectors("Фильм двух режиссёров " + tag, d1, d2);
 
-        JsonNode result = search("смирнов " + tag, "director");
+        JsonNode result = search("смирнов", "director");
 
         assertEquals(1, result.size());
     }
+
 
     @Test
     void search_sortedByLikesDescending() throws Exception {
@@ -112,7 +118,8 @@ class SearchHttpTest {
         mockMvc.perform(get("/films/search")
                         .param("query", "несуществующееслово" + tag())
                         .param("by", "title"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test
@@ -146,22 +153,14 @@ class SearchHttpTest {
     }
 
     @Test
-    void director_films_withoutSortBy_sortedByLikesByDefault() throws Exception {
+    void director_films_withoutSortBy_shouldReturn400() throws Exception {
         String tag = tag();
         long director = createDirector("Режиссёр по умолчанию " + tag);
 
-        long withTwoLikes = createFilmWithDirectors(tag + " Дефолтный фильм", director);
-        long withOneLike = createFilmWithDirectors(tag + " Дефолтный фильм второй", director);
-
-        like(withOneLike, createUser());
-        like(withTwoLikes, createUser());
-        like(withTwoLikes, createUser());
+        createFilmWithDirectors(tag + " Дефолтный фильм", director);
 
         mockMvc.perform(get("/films/director/{id}", director))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(withTwoLikes))
-                .andExpect(jsonPath("$[1].id").value(withOneLike));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -175,16 +174,67 @@ class SearchHttpTest {
     }
 
     @Test
-    void director_films_blankSortBy_treatedAsDefault() throws Exception {
+    void director_films_blankSortBy_shouldReturn400() throws Exception {
         String tag = tag();
         long director = createDirector("Режиссёр пустой сортировки " + tag);
+
         createFilmWithDirectors(tag + " Пустой фильм", director);
 
         mockMvc.perform(get("/films/director/{id}", director).param("sortBy", ""))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
+                .andExpect(status().isBadRequest());
     }
 
+
+    @Test
+    void getByDirectorWithoutSortByShouldReturn400() throws Exception {
+        String directorJson = "{\"name\":\"Смирнов\"}";
+
+        String body = mockMvc.perform(post("/directors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(directorJson))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int directorId = JsonPath.read(body, "$.id");
+
+        mockMvc.perform(get("/films/director/" + directorId))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void search_percentSignIsLiteral_notWildcard() throws Exception {
+        String tag = tag();
+        long literal = createFilm("Фильм 100% " + tag);
+        createFilm("Фильм 100 рублей " + tag);
+
+        JsonNode result = search("100%", "title");
+
+        assertEquals(1, result.size());
+        assertEquals(literal, result.get(0).get("id").asLong());
+    }
+
+    @Test
+    void search_underscoreIsLiteral_notWildcard() throws Exception {
+        String tag = tag();
+        long literal = createFilm("Игра_слов " + tag);
+        createFilm("Игра слов " + tag);
+
+        JsonNode result = search("Игра_слов", "title");
+
+        assertEquals(1, result.size());
+        assertEquals(literal, result.get(0).get("id").asLong());
+    }
+
+    @Test
+    void search_backslashIsSearchedLiterally() throws Exception {
+        String tag = tag();
+        long literal = createFilm("Путь \\\\ " + tag);
+
+        JsonNode result = search("\\", "title");
+
+        assertEquals(1, result.size());
+        assertEquals(literal, result.get(0).get("id").asLong());
+    }
 
 
     private JsonNode search(String query, String by) throws Exception {
