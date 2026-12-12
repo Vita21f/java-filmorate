@@ -7,6 +7,7 @@ import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Mpa;
 import ru.yandex.practicum.filmorate.service.*;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
 
@@ -35,10 +36,11 @@ class FilmControllerTest {
         controller = new FilmController(
                 new FilmService(
                         new InMemoryFilmStorage(),
-                        new UserService(new InMemoryUserStorage()),
+                        new UserService(new InMemoryUserStorage(), mock(FeedDbStorage.class)),
                         mpaService,
                         genreService,
-                        directorService
+                        directorService,
+                        mock(FeedDbStorage.class)
                 )
         );
     }

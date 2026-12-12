@@ -44,7 +44,7 @@ public class InMemoryFilmStorage implements FilmStorage {
     }
 
     @Override
-    public void addLike(Long filmId, Long userId) {
+    public boolean addLike(Long filmId, Long userId) {
         Film film = findById(filmId)
                 .orElseThrow(() ->
                         new NotFoundException(
@@ -52,11 +52,11 @@ public class InMemoryFilmStorage implements FilmStorage {
                         )
                 );
 
-        film.getLikes().add(userId);
+        return film.getLikes().add(userId);
     }
 
     @Override
-    public void removeLike(Long filmId, Long userId) {
+    public boolean removeLike(Long filmId, Long userId) {
         Film film = findById(filmId)
                 .orElseThrow(() ->
                         new NotFoundException(
@@ -64,7 +64,7 @@ public class InMemoryFilmStorage implements FilmStorage {
                         )
                 );
 
-        film.getLikes().remove(userId);
+        return film.getLikes().remove(userId);
     }
 
     @Override
