@@ -3,12 +3,16 @@ package ru.yandex.practicum.filmorate.service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
+import ru.yandex.practicum.filmorate.model.Director;
+import ru.yandex.practicum.filmorate.model.FeedEvent.EventType;
+import ru.yandex.practicum.filmorate.model.FeedEvent.Operation;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
-import ru.yandex.practicum.filmorate.model.Director;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -21,7 +25,7 @@ public class FilmService {
     private final MpaService mpaService;
     private final GenreService genreService;
     private final DirectorService directorService;
-
+    private final FeedDbStorage feedStorage;
 
     @Autowired
     public FilmService(
@@ -29,13 +33,15 @@ public class FilmService {
             UserService userService,
             MpaService mpaService,
             GenreService genreService,
-            DirectorService directorService
+            DirectorService directorService,
+            FeedDbStorage feedStorage
     ) {
         this.filmStorage = filmStorage;
         this.userService = userService;
         this.mpaService = mpaService;
         this.genreService = genreService;
         this.directorService = directorService;
+        this.feedStorage = feedStorage;
     }
 
     public Collection<Film> findAll() {
@@ -74,28 +80,54 @@ public class FilmService {
         return filmStorage.update(oldFilm);
     }
 
+    @Transactional
     public void addLike(Long filmId, Long userId) {
         getById(filmId);
         userService.getById(userId);
 
-        filmStorage.addLike(filmId, userId);
+        if (filmStorage.addLike(filmId, userId)) {
+            feedStorage.record(userId, EventType.LIKE, Operation.ADD, filmId);
+        }
     }
 
+    @Transactional
     public void removeLike(Long filmId, Long userId) {
         getById(filmId);
         userService.getById(userId);
 
-        filmStorage.removeLike(filmId, userId);
+        if (filmStorage.removeLike(filmId, userId)) {
+            feedStorage.record(userId, EventType.LIKE, Operation.REMOVE, filmId);
+        }
     }
 
     public Collection<Film> getPopular(int count) {
+        return getPopular(count, null, null);
+    }
+
+    public Collection<Film> getPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
         if (count < 0) {
             throw new ValidationException(
                     "Количество фильмов не может быть отрицательным"
             );
         }
 
-        return filmStorage.findPopular(count);
+        if (genreId != null && genreId <= 0) {
+            throw new ValidationException(
+                    "Идентификатор жанра должен быть положительным"
+            );
+        }
+
+        if (year != null && year <= 0) {
+            throw new ValidationException(
+                    "Год выпуска должен быть положительным"
+            );
+        }
+
+        return filmStorage.findPopular(count, genreId, year);
     }
 
     public void delete(Long id) {
@@ -145,15 +177,20 @@ public class FilmService {
     public Collection<Film> getByDirector(Long directorId, String sortBy) {
         directorService.getById(directorId);
 
-        if (sortBy == null) {
+        if (sortBy == null || sortBy.isBlank()) {
             throw new ValidationException("Параметр sortBy обязателен: year или likes");
         }
-
-        if (!"year".equals(sortBy) && !"likes".equals(sortBy)) {
+        String effectiveSortBy = sortBy.toLowerCase();
+        if (!"year".equals(effectiveSortBy) && !"likes".equals(effectiveSortBy)) {
             throw new ValidationException("sortBy может принимать значения: year или likes");
         }
 
-        return filmStorage.findFilmsByDirector(directorId, sortBy);
+        return filmStorage.findFilmsByDirector(directorId, effectiveSortBy);
+    }
+
+
+    public Collection<Film> search(String query, boolean byTitle, boolean byDirector) {
+        return filmStorage.search(query, byTitle, byDirector);
     }
 
 }

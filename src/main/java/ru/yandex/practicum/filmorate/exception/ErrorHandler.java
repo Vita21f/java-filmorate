@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import java.util.stream.Collectors;
 
@@ -50,7 +51,6 @@ public class ErrorHandler {
         return new ErrorResponse("Ошибка валидации", e.getMessage());
     }
 
-    // GET /directors/abc — параметр не преобразуется в Long
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleTypeMismatch(MethodArgumentTypeMismatchException e) {
@@ -59,7 +59,6 @@ public class ErrorHandler {
                 "Некорректное значение параметра: " + e.getName());
     }
 
-    // битый или нечитаемый JSON в теле запроса
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleNotReadable(HttpMessageNotReadableException e) {
@@ -73,4 +72,13 @@ public class ErrorHandler {
         log.error("Произошла непредвиденная ошибка: {}", e.getMessage(), e);
         return new ErrorResponse("Непредвиденная ошибка", "Попробуйте позже");
     }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMissingParameter(MissingServletRequestParameterException e) {
+        log.warn("Отсутствует обязательный параметр: {}", e.getParameterName());
+        return new ErrorResponse("Ошибка валидации",
+                "Отсутствует обязательный параметр: " + e.getParameterName());
+    }
+
 }

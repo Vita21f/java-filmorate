@@ -1,7 +1,6 @@
 package ru.yandex.practicum.filmorate.storage.film;
 
 import ru.yandex.practicum.filmorate.model.Film;
-
 import java.util.Collection;
 import java.util.Optional;
 
@@ -16,13 +15,19 @@ public interface FilmStorage {
 
     void delete(Long id);
 
-    void addLike(Long filmId, Long userId);
+    boolean addLike(Long filmId, Long userId);
 
-    void removeLike(Long filmId, Long userId);
+    boolean removeLike(Long filmId, Long userId);
 
-    Collection<Film> findPopular(int count);
+    default Collection<Film> findPopular(int count) {
+        return findPopular(count, null, null);
+    }
+
+    Collection<Film> findPopular(int count, Integer genreId, Integer year);
 
     Collection<Film> findCommonFilms(long userId, long friendId);
 
     Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
+
+    Collection<Film> search(String query, boolean byTitle, boolean byDirector);
 }

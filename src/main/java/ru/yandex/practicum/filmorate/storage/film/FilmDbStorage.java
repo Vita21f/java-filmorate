@@ -13,7 +13,6 @@ import ru.yandex.practicum.filmorate.mapper.GenreRowMapper;
 import ru.yandex.practicum.filmorate.model.Director;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
-
 import java.sql.PreparedStatement;
 import java.sql.Types;
 import java.util.*;
@@ -190,39 +189,82 @@ public class FilmDbStorage implements FilmStorage {
     }
 
     @Override
-    public void addLike(Long filmId, Long userId) {
+    public boolean addLike(Long filmId, Long userId) {
         String sql = """
-                MERGE INTO likes (film_id, user_id)
-                KEY (film_id, user_id)
-                VALUES (?, ?)
-                """;
+            MERGE INTO likes AS target
+            USING (VALUES (CAST(? AS BIGINT), CAST(? AS BIGINT))) AS incoming(film_id, user_id)
+            ON target.film_id = incoming.film_id AND target.user_id = incoming.user_id
+            WHEN NOT MATCHED THEN
+                INSERT (film_id, user_id) VALUES (incoming.film_id, incoming.user_id)
+            """;
 
-        jdbc.update(sql, filmId, userId);
+        return jdbc.update(sql, filmId, userId) == 1;
     }
 
     @Override
-    public void removeLike(Long filmId, Long userId) {
+    public boolean removeLike(Long filmId, Long userId) {
         String sql = """
                 DELETE FROM likes
                 WHERE film_id = ? AND user_id = ?
                 """;
 
-        jdbc.update(sql, filmId, userId);
+        return jdbc.update(sql, filmId, userId) == 1;
     }
 
     @Override
-    public Collection<Film> findPopular(int count) {
-        String sql = SELECT_FILMS + """
-                 LEFT JOIN (
-                     SELECT film_id, COUNT(*) AS likes_count
-                     FROM likes
-                     GROUP BY film_id
-                 ) AS popularity ON popularity.film_id = f.id
-                 ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
-                 LIMIT ?
-                """;
+    public Collection<Film> findPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
+        StringBuilder sql = new StringBuilder(SELECT_FILMS);
 
-        List<Film> films = jdbc.query(sql, mapper, count);
+        sql.append("""
+            LEFT JOIN (
+                SELECT film_id, COUNT(*) AS likes_count
+                FROM likes
+                GROUP BY film_id
+            ) AS popularity ON popularity.film_id = f.id
+            WHERE 1 = 1
+            """);
+
+        List<Object> parameters = new ArrayList<>();
+
+        if (genreId != null) {
+            sql.append("""
+                AND EXISTS (
+                    SELECT 1
+                    FROM film_genres AS fg
+                    WHERE fg.film_id = f.id
+                      AND fg.genre_id = ?
+                )
+                """);
+
+            parameters.add(genreId);
+        }
+
+        if (year != null) {
+            sql.append("""
+                AND EXTRACT(YEAR FROM f.release_date) = ?
+                """);
+
+            parameters.add(year);
+        }
+
+        sql.append("""
+            ORDER BY COALESCE(popularity.likes_count, 0) DESC,
+                     f.id ASC
+            LIMIT ?
+            """);
+
+        parameters.add(count);
+
+        List<Film> films = jdbc.query(
+                sql.toString(),
+                mapper,
+                parameters.toArray()
+        );
+
         loadRelations(films);
 
         return films;
@@ -365,5 +407,62 @@ public class FilmDbStorage implements FilmStorage {
         loadRelations(films);
 
         return films;
+    }
+
+    @Override
+    public Collection<Film> search(String query, boolean byTitle, boolean byDirector) {
+        String pattern = "%" + escapeLike(query) + "%";
+        List<Object> params = new ArrayList<>();
+
+        String where;
+        if (byTitle && byDirector) {
+            where = """
+                    WHERE (
+                        LOWER(f.name) LIKE LOWER(?) ESCAPE '\\'
+                        OR EXISTS (
+                            SELECT 1
+                            FROM film_directors AS fd
+                            JOIN directors AS d ON d.id = fd.director_id
+                            WHERE fd.film_id = f.id AND LOWER(d.name) LIKE LOWER(?) ESCAPE '\\'
+                        )
+                    )
+                    """;
+            params.add(pattern);
+            params.add(pattern);
+        } else if (byTitle) {
+            where = """
+                    WHERE LOWER(f.name) LIKE LOWER(?) ESCAPE '\\'
+                    """;
+            params.add(pattern);
+        } else {
+            where = """
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM film_directors AS fd
+                        JOIN directors AS d ON d.id = fd.director_id
+                        WHERE fd.film_id = f.id AND LOWER(d.name) LIKE LOWER(?) ESCAPE '\\'
+                    )
+                    """;
+            params.add(pattern);
+        }
+
+        String sql = SELECT_FILMS + """
+                LEFT JOIN (
+                    SELECT film_id, COUNT(*) AS likes_count
+                    FROM likes
+                    GROUP BY film_id
+                ) AS popularity ON popularity.film_id = f.id
+                """ + where + """
+                ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
+                """;
+
+        List<Film> films = jdbc.query(sql, mapper, params.toArray());
+        loadRelations(films);
+
+        return films;
+    }
+
+    private String escapeLike(String query) {
+        return query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

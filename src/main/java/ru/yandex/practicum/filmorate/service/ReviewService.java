@@ -6,6 +6,9 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Review;
 import ru.yandex.practicum.filmorate.storage.review.ReviewStorage;
+import ru.yandex.practicum.filmorate.model.FeedEvent.EventType;
+import ru.yandex.practicum.filmorate.model.FeedEvent.Operation;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 
 import java.util.List;
 
@@ -15,17 +18,21 @@ public class ReviewService {
     private final ReviewStorage reviewStorage;
     private final UserService userService;
     private final FilmService filmService;
+    private final FeedDbStorage feedStorage;
 
     public ReviewService(
             ReviewStorage reviewStorage,
             UserService userService,
-            FilmService filmService
+            FilmService filmService,
+            FeedDbStorage feedStorage
     ) {
         this.reviewStorage = reviewStorage;
         this.userService = userService;
         this.filmService = filmService;
+        this.feedStorage = feedStorage;
     }
 
+    @Transactional
     public Review create(Review review) {
         validateContent(review);
 
@@ -38,9 +45,19 @@ public class ReviewService {
         userService.getById(review.getUserId());
         filmService.getById(review.getFilmId());
 
-        return reviewStorage.create(review);
+        Review savedReview = reviewStorage.create(review);
+
+        feedStorage.record(
+                savedReview.getUserId(),
+                EventType.REVIEW,
+                Operation.ADD,
+                savedReview.getReviewId()
+        );
+
+        return savedReview;
     }
 
+    @Transactional
     public Review update(Review review) {
         if (review.getReviewId() == null) {
             throw new ValidationException(
@@ -51,7 +68,16 @@ public class ReviewService {
         validateContent(review);
         getById(review.getReviewId());
 
-        return reviewStorage.update(review);
+        Review updatedReview = reviewStorage.update(review);
+
+        feedStorage.record(
+                updatedReview.getUserId(),
+                EventType.REVIEW,
+                Operation.UPDATE,
+                updatedReview.getReviewId()
+        );
+
+        return updatedReview;
     }
 
     public Review getById(Long id) {
@@ -79,8 +105,16 @@ public class ReviewService {
 
     @Transactional
     public void delete(Long id) {
-        getById(id);
+        Review review = getById(id);
+
         reviewStorage.delete(id);
+
+        feedStorage.record(
+                review.getUserId(),
+                EventType.REVIEW,
+                Operation.REMOVE,
+                review.getReviewId()
+        );
     }
 
     @Transactional
