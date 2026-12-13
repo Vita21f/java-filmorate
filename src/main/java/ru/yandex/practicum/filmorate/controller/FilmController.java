@@ -74,7 +74,7 @@ public class FilmController {
     }
 
     @DeleteMapping("/{id}/like/{userId}")
-    public void removeLike(@PathVariable @Positive Long id, @PathVariable @Positive Long userId) {
+    public void removeLike(@PathVariable @Positive Long id, @PathVariable Long userId) {
         filmService.removeLike(id, userId);
     }
 

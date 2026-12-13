@@ -36,7 +36,7 @@ class FeedHttpTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void shouldReturnSevenUserActionsInOrder() throws Exception {
+    void shouldReturnEightUserActionsInOrder() throws Exception {
         long userId = createUser("feed-author");
         long friendId = createUser("feed-friend");
         long filmId = createFilm();
@@ -71,7 +71,7 @@ class FeedHttpTest {
         mockMvc.perform(delete("/reviews/{id}", reviewId))
                 .andExpect(status().isOk());
 
-        // Лайк фильма: два PUT и два DELETE дают только два события
+        // Каждый PUT создаёт событие, DELETE - только при удалении лайка
         String likeUrl = "/films/" + filmId + "/like/" + userId;
 
         mockMvc.perform(put(likeUrl)).andExpect(status().isOk());
@@ -81,7 +81,7 @@ class FeedHttpTest {
 
         JsonNode events = getFeed(userId);
         assertTrue(events.isArray());
-        assertEquals(7, events.size());
+        assertEquals(8, events.size());
 
         assertEvent(events.get(0), userId, "FRIEND", "ADD", friendId);
         assertEvent(events.get(1), userId, "FRIEND", "REMOVE", friendId);
@@ -89,8 +89,8 @@ class FeedHttpTest {
         assertEvent(events.get(3), userId, "REVIEW", "UPDATE", reviewId);
         assertEvent(events.get(4), userId, "REVIEW", "REMOVE", reviewId);
         assertEvent(events.get(5), userId, "LIKE", "ADD", filmId);
-        assertEvent(events.get(6), userId, "LIKE", "REMOVE", filmId);
-
+        assertEvent(events.get(6), userId, "LIKE", "ADD", filmId);
+        assertEvent(events.get(7), userId, "LIKE", "REMOVE", filmId);
         Set<Long> eventIds = new HashSet<>();
         long previousTime = 0;
 

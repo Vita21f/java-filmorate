@@ -85,9 +85,8 @@ public class FilmService {
         getById(filmId);
         userService.getById(userId);
 
-        if (filmStorage.addLike(filmId, userId)) {
-            feedStorage.record(userId, EventType.LIKE, Operation.ADD, filmId);
-        }
+        filmStorage.addLike(filmId, userId);
+        feedStorage.record(userId, EventType.LIKE, Operation.ADD, filmId);
     }
 
     @Transactional
