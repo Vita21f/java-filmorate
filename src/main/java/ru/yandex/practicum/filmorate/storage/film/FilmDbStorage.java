@@ -13,7 +13,6 @@ import ru.yandex.practicum.filmorate.mapper.GenreRowMapper;
 import ru.yandex.practicum.filmorate.model.Director;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
-
 import java.sql.PreparedStatement;
 import java.sql.Types;
 import java.util.*;
@@ -390,6 +389,32 @@ public class FilmDbStorage implements FilmStorage {
     }
 
     @Override
+    public Collection<Film> findCommonFilms(long userId, long friendId) {
+        String sql = SELECT_FILMS + """
+        LEFT JOIN (
+            SELECT film_id, COUNT(*) AS likes_count
+            FROM likes
+            GROUP BY film_id
+        ) AS popularity ON popularity.film_id = f.id
+        WHERE f.id IN (
+            SELECT first_like.film_id
+            FROM likes AS first_like
+            WHERE first_like.user_id = ?
+              AND EXISTS (
+                  SELECT 1
+                  FROM likes AS second_like
+                  WHERE second_like.film_id = first_like.film_id
+                    AND second_like.user_id = ?
+              )
+        )
+        ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
+        """;
+
+        List<Film> films = jdbc.query(sql, mapper, userId, friendId);
+        loadRelations(films);
+        return films;
+    }
+
     public Collection<Film> findFilmsByDirector(Long directorId, String sortBy) {
         String orderBy;
 
@@ -471,5 +496,4 @@ public class FilmDbStorage implements FilmStorage {
     private String escapeLike(String query) {
         return query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
-
 }

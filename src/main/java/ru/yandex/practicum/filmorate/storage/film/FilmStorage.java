@@ -28,6 +28,8 @@ public interface FilmStorage {
 
     Collection<Film> findRecommendations(Long id);
 
+    Collection<Film> findCommonFilms(long userId, long friendId);
+
     Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
 
     Collection<Film> search(String query, boolean byTitle, boolean byDirector);
