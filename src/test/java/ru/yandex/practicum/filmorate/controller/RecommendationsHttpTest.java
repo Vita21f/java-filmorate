@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Map;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -48,13 +49,11 @@ class RecommendationsHttpTest {
     void shouldReturnEmptyListWhenUserHasNoLikes() throws Exception {
         byte[] response = mockMvc.perform(post("/users")
                         .contentType(APPLICATION_JSON)
-                        .content("""
-                            {
-                              "email": "recommendations@example.com",
-                              "login": "recommendations-user",
-                              "birthday": "2000-01-10"
-                            }
-                            """))
+                        .content(objectMapper.writeValueAsBytes(Map.of(
+                                "email", "recommendations@example.com",
+                                "login", "recommendations-user",
+                                "birthday", "2000-01-10"
+                        ))))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
