@@ -1,6 +1,7 @@
 package ru.yandex.practicum.filmorate.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +42,7 @@ public class FilmController {
     public Collection<Film> getPopular(
             @Positive @RequestParam(defaultValue = "10") int count,
             @Positive @RequestParam(required = false) Integer genreId,
-            @Positive @RequestParam(required = false) Integer year
+            @Positive @Max(9999) @RequestParam(required = false) Integer year
     ) {
         return filmService.getPopular(count, genreId, year);
     }

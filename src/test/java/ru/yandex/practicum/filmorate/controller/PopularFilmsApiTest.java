@@ -75,6 +75,21 @@ class PopularFilmsApiTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void shouldRejectYearGreaterThan9999() throws Exception {
+        mockMvc.perform(get("/films/popular")
+                        .param("year", "10000"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturnEmptyListForYear9999() throws Exception {
+        mockMvc.perform(get("/films/popular")
+                        .param("year", "9999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private long createFilm(String name, String date, long genreId) {
         jdbc.update(
                 """
