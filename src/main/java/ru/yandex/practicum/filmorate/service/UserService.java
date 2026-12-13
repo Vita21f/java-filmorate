@@ -76,6 +76,7 @@ public class UserService {
             feedStorage.record(userId, EventType.FRIEND, Operation.ADD, friendId);
         }
     }
+
     @Transactional
     public void removeFriend(Long userId, Long friendId) {
         getById(userId);
@@ -120,6 +121,9 @@ public class UserService {
     }
 
     public Collection<Film> getRecommendations(Long id) {
+        if (id <= 0) {
+            throw new ValidationException("ID пользователя должен быть положительным");
+        }
         getById(id);
         return filmStorage.findRecommendations(id);
     }
