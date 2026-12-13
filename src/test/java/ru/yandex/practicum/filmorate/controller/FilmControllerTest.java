@@ -10,9 +10,7 @@ import ru.yandex.practicum.filmorate.service.*;
 import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
-
 import java.time.LocalDate;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -33,10 +31,12 @@ class FilmControllerTest {
 
         when(mpaService.getById(1L)).thenReturn(mpa);
 
+        InMemoryFilmStorage filmStorage = new InMemoryFilmStorage();
+
         controller = new FilmController(
                 new FilmService(
-                        new InMemoryFilmStorage(),
-                        new UserService(new InMemoryUserStorage(), mock(FeedDbStorage.class)),
+                        filmStorage,
+                        new UserService(new InMemoryUserStorage(), filmStorage, mock(FeedDbStorage.class)),
                         mpaService,
                         genreService,
                         directorService,

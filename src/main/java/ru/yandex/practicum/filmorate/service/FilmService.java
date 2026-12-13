@@ -100,10 +100,6 @@ public class FilmService {
         }
     }
 
-    public Collection<Film> getPopular(int count) {
-        return getPopular(count, null, null);
-    }
-
     public Collection<Film> getPopular(
             int count,
             Integer genreId,

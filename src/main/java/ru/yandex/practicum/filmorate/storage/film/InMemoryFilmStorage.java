@@ -17,6 +17,35 @@ public class InMemoryFilmStorage implements FilmStorage {
     }
 
     @Override
+    public Collection<Film> findRecommendations(Long id) {
+        Collection<Film> films = findAll();
+        Map<Long, Integer> commonLikes = new HashMap<>();
+
+        for (Film film : films) {
+            if (film.getLikes().contains(id)) {
+                for (Long userId : film.getLikes()) {
+                    if (!id.equals(userId)) {
+                        commonLikes.merge(userId, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+
+        if (commonLikes.isEmpty()) {
+            return List.of();
+        }
+
+        int maxCommonLikes = Collections.max(commonLikes.values());
+
+        return films.stream()
+                .filter(film -> !film.getLikes().contains(id))
+                .filter(film -> film.getLikes().stream()
+                        .anyMatch(userId -> commonLikes.getOrDefault(userId, 0) == maxCommonLikes))
+                .sorted(Comparator.comparing(Film::getId))
+                .toList();
+    }
+
+    @Override
     public Film create(Film film) {
         film.setId(getNextId());
         films.put(film.getId(), film);

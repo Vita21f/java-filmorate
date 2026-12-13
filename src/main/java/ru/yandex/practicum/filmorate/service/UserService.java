@@ -6,7 +6,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
+import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.User;
+import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
 import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 import ru.yandex.practicum.filmorate.model.FeedEvent.EventType;
@@ -17,13 +19,17 @@ import java.util.Collection;
 @Service
 public class UserService {
     private final UserStorage userStorage;
+    private final FilmStorage filmStorage;
     private final FeedDbStorage feedStorage;
 
     @Autowired
     public UserService(
             @Qualifier("userDbStorage") UserStorage userStorage,
-            FeedDbStorage feedStorage) {
+            @Qualifier("filmDbStorage") FilmStorage filmStorage,
+            FeedDbStorage feedStorage
+    ) {
         this.userStorage = userStorage;
+        this.filmStorage = filmStorage;
         this.feedStorage = feedStorage;
     }
 
@@ -112,5 +118,13 @@ public class UserService {
             return user.getLogin();
         }
         return user.getName();
+    }
+
+    public Collection<Film> getRecommendations(Long id) {
+        if (id <= 0) {
+            throw new ValidationException("ID пользователя должен быть положительным");
+        }
+        getById(id);
+        return filmStorage.findRecommendations(id);
     }
 }
