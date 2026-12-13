@@ -80,8 +80,8 @@ public class FilmController {
 
     @GetMapping("/common")
     public Collection<Film> getCommonFilms(
-            @RequestParam long userId,
-            @RequestParam long friendId) {
+            @RequestParam @Positive long userId,
+            @RequestParam @Positive long friendId) {
         return filmService.getCommonFilms(userId, friendId);
     }
 
