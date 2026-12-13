@@ -7,11 +7,10 @@ import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Mpa;
 import ru.yandex.practicum.filmorate.service.*;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
-
 import java.time.LocalDate;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -37,10 +36,11 @@ class FilmControllerTest {
         controller = new FilmController(
                 new FilmService(
                         filmStorage,
-                        new UserService(new InMemoryUserStorage(), filmStorage),
+                        new UserService(new InMemoryUserStorage(), filmStorage, mock(FeedDbStorage.class)),
                         mpaService,
                         genreService,
-                        directorService
+                        directorService,
+                        mock(FeedDbStorage.class)
                 )
         );
     }

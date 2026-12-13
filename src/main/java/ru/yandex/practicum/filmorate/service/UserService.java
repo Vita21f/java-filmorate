@@ -3,12 +3,16 @@ package ru.yandex.practicum.filmorate.service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
+import ru.yandex.practicum.filmorate.model.FeedEvent.EventType;
+import ru.yandex.practicum.filmorate.model.FeedEvent.Operation;
 
 import java.util.Collection;
 
@@ -16,13 +20,17 @@ import java.util.Collection;
 public class UserService {
     private final UserStorage userStorage;
     private final FilmStorage filmStorage;
+    private final FeedDbStorage feedStorage;
 
     @Autowired
     public UserService(
             @Qualifier("userDbStorage") UserStorage userStorage,
-            @Qualifier("filmDbStorage") FilmStorage filmStorage) {
+            @Qualifier("filmDbStorage") FilmStorage filmStorage,
+            FeedDbStorage feedStorage
+    ) {
         this.userStorage = userStorage;
         this.filmStorage = filmStorage;
+        this.feedStorage = feedStorage;
     }
 
     public Collection<User> findAll() {
@@ -53,6 +61,7 @@ public class UserService {
         return userStorage.update(oldUser);
     }
 
+    @Transactional
     public void addFriend(Long userId, Long friendId) {
         if (userId.equals(friendId)) {
             throw new ValidationException(
@@ -63,14 +72,18 @@ public class UserService {
         getById(userId);
         getById(friendId);
 
-        userStorage.addFriend(userId, friendId);
+        if (userStorage.addFriend(userId, friendId)) {
+            feedStorage.record(userId, EventType.FRIEND, Operation.ADD, friendId);
+        }
     }
-
+    @Transactional
     public void removeFriend(Long userId, Long friendId) {
         getById(userId);
         getById(friendId);
 
-        userStorage.removeFriend(userId, friendId);
+        if (userStorage.removeFriend(userId, friendId)) {
+            feedStorage.record(userId, EventType.FRIEND, Operation.REMOVE, friendId);
+        }
     }
 
     public Collection<User> getFriends(Long userId) {
