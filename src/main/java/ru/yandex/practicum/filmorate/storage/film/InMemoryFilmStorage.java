@@ -68,8 +68,19 @@ public class InMemoryFilmStorage implements FilmStorage {
     }
 
     @Override
-    public Collection<Film> findPopular(int count) {
+    public Collection<Film> findPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
         return films.values().stream()
+                .filter(film -> genreId == null
+                        || film.getGenres().stream()
+                        .anyMatch(genre -> Long.valueOf(genreId.longValue())
+                                .equals(genre.getId())))
+                .filter(film -> year == null
+                        || (film.getReleaseDate() != null
+                        && year.equals(film.getReleaseDate().getYear())))
                 .sorted(
                         Comparator.comparingInt(
                                         (Film film) -> film.getLikes().size()

@@ -213,18 +213,59 @@ public class FilmDbStorage implements FilmStorage {
     }
 
     @Override
-    public Collection<Film> findPopular(int count) {
-        String sql = SELECT_FILMS + """
-                 LEFT JOIN (
-                     SELECT film_id, COUNT(*) AS likes_count
-                     FROM likes
-                     GROUP BY film_id
-                 ) AS popularity ON popularity.film_id = f.id
-                 ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
-                 LIMIT ?
-                """;
+    public Collection<Film> findPopular(
+            int count,
+            Integer genreId,
+            Integer year
+    ) {
+        StringBuilder sql = new StringBuilder(SELECT_FILMS);
 
-        List<Film> films = jdbc.query(sql, mapper, count);
+        sql.append("""
+            LEFT JOIN (
+                SELECT film_id, COUNT(*) AS likes_count
+                FROM likes
+                GROUP BY film_id
+            ) AS popularity ON popularity.film_id = f.id
+            WHERE 1 = 1
+            """);
+
+        List<Object> parameters = new ArrayList<>();
+
+        if (genreId != null) {
+            sql.append("""
+                AND EXISTS (
+                    SELECT 1
+                    FROM film_genres AS fg
+                    WHERE fg.film_id = f.id
+                      AND fg.genre_id = ?
+                )
+                """);
+
+            parameters.add(genreId);
+        }
+
+        if (year != null) {
+            sql.append("""
+                AND EXTRACT(YEAR FROM f.release_date) = ?
+                """);
+
+            parameters.add(year);
+        }
+
+        sql.append("""
+            ORDER BY COALESCE(popularity.likes_count, 0) DESC,
+                     f.id ASC
+            LIMIT ?
+            """);
+
+        parameters.add(count);
+
+        List<Film> films = jdbc.query(
+                sql.toString(),
+                mapper,
+                parameters.toArray()
+        );
+
         loadRelations(films);
 
         return films;
@@ -399,6 +440,5 @@ public class FilmDbStorage implements FilmStorage {
     private String escapeLike(String query) {
         return query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
-
 
 }
