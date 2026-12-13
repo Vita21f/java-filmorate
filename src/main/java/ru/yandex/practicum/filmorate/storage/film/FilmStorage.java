@@ -16,9 +16,9 @@ public interface FilmStorage {
 
     void delete(Long id);
 
-    void addLike(Long filmId, Long userId);
+    boolean addLike(Long filmId, Long userId);
 
-    void removeLike(Long filmId, Long userId);
+    boolean removeLike(Long filmId, Long userId);
 
     default Collection<Film> findPopular(int count) {
         return findPopular(count, null, null);
@@ -27,4 +27,7 @@ public interface FilmStorage {
     Collection<Film> findPopular(int count, Integer genreId, Integer year);
 
     Collection<Film> findFilmsByDirector(Long directorId, String sortBy);
+
+    Collection<Film> search(String query, boolean byTitle, boolean byDirector);
+
 }

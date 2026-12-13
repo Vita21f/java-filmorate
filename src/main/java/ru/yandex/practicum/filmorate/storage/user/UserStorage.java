@@ -16,9 +16,9 @@ public interface UserStorage {
 
     void delete(Long id);
 
-    void addFriend(Long userId, Long friendId);
+    boolean addFriend(Long userId, Long friendId);
 
-    void removeFriend(Long userId, Long friendId);
+    boolean removeFriend(Long userId, Long friendId);
 
     boolean existsById(Long id);
 
