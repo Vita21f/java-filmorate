@@ -132,7 +132,7 @@ public class UserDbStorage implements UserStorage {
 
     @Override
     @Transactional
-    public void addFriend(Long userId, Long friendId) {
+    public boolean addFriend(Long userId, Long friendId) {
         String reverseQuery = """
             SELECT COUNT(*)
             FROM friendship
@@ -154,14 +154,17 @@ public class UserDbStorage implements UserStorage {
                 : FriendshipStatus.PENDING;
 
         String mergeQuery = """
-            MERGE INTO friendship (user_id, friend_id, status)
-            KEY (user_id, friend_id)
-            VALUES (?, ?, ?)
-            """;
+        MERGE INTO friendship AS target
+        USING (VALUES (CAST(? AS BIGINT), CAST(? AS BIGINT))) AS incoming(user_id, friend_id)
+        ON target.user_id = incoming.user_id AND target.friend_id = incoming.friend_id
+        WHEN NOT MATCHED THEN
+            INSERT (user_id, friend_id, status)
+            VALUES (incoming.user_id, incoming.friend_id, ?)
+        """;
 
-        jdbc.update(mergeQuery, userId, friendId, status.name());
+        boolean added = jdbc.update(mergeQuery, userId, friendId, status.name()) == 1;
 
-        if (hasReverseFriendship) {
+        if (added && hasReverseFriendship) {
             String confirmQuery = """
                 UPDATE friendship
                 SET status = ?
@@ -175,17 +178,21 @@ public class UserDbStorage implements UserStorage {
                     userId
             );
         }
+
+        return added;
     }
 
     @Override
     @Transactional
-    public void removeFriend(Long userId, Long friendId) {
+    public boolean removeFriend(Long userId, Long friendId) {
         String deleteQuery = """
             DELETE FROM friendship
             WHERE user_id = ? AND friend_id = ?
             """;
 
-        jdbc.update(deleteQuery, userId, friendId);
+        if (jdbc.update(deleteQuery, userId, friendId) == 0) {
+            return false;
+        }
 
         String updateReverseQuery = """
             UPDATE friendship
@@ -199,6 +206,8 @@ public class UserDbStorage implements UserStorage {
                 friendId,
                 userId
         );
+
+        return true;
     }
 
     @Override

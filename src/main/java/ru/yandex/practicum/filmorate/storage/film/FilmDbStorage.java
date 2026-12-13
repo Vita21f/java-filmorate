@@ -190,24 +190,26 @@ public class FilmDbStorage implements FilmStorage {
     }
 
     @Override
-    public void addLike(Long filmId, Long userId) {
+    public boolean addLike(Long filmId, Long userId) {
         String sql = """
-                MERGE INTO likes (film_id, user_id)
-                KEY (film_id, user_id)
-                VALUES (?, ?)
-                """;
+            MERGE INTO likes AS target
+            USING (VALUES (CAST(? AS BIGINT), CAST(? AS BIGINT))) AS incoming(film_id, user_id)
+            ON target.film_id = incoming.film_id AND target.user_id = incoming.user_id
+            WHEN NOT MATCHED THEN
+                INSERT (film_id, user_id) VALUES (incoming.film_id, incoming.user_id)
+            """;
 
-        jdbc.update(sql, filmId, userId);
+        return jdbc.update(sql, filmId, userId) == 1;
     }
 
     @Override
-    public void removeLike(Long filmId, Long userId) {
+    public boolean removeLike(Long filmId, Long userId) {
         String sql = """
                 DELETE FROM likes
                 WHERE film_id = ? AND user_id = ?
                 """;
 
-        jdbc.update(sql, filmId, userId);
+        return jdbc.update(sql, filmId, userId) == 1;
     }
 
     @Override

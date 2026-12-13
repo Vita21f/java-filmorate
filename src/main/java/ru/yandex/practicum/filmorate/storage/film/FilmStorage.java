@@ -16,9 +16,9 @@ public interface FilmStorage {
 
     void delete(Long id);
 
-    void addLike(Long filmId, Long userId);
+    boolean addLike(Long filmId, Long userId);
 
-    void removeLike(Long filmId, Long userId);
+    boolean removeLike(Long filmId, Long userId);
 
     Collection<Film> findPopular(int count);
 
