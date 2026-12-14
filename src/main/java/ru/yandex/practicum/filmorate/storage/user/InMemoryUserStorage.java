@@ -45,7 +45,7 @@ public class InMemoryUserStorage implements UserStorage {
     }
 
     @Override
-    public void addFriend(Long userId, Long friendId) {
+    public boolean addFriend(Long userId, Long friendId) {
         User user = findById(userId)
                 .orElseThrow(() ->
                         new NotFoundException(
@@ -67,15 +67,21 @@ public class InMemoryUserStorage implements UserStorage {
                 ? FriendshipStatus.CONFIRMED
                 : FriendshipStatus.PENDING;
 
+        if (user.getFriends().containsKey(friendId)) {
+            return false;
+        }
+
         user.getFriends().put(friendId, status);
 
         if (hasReverseFriendship) {
             friend.getFriends().put(userId, FriendshipStatus.CONFIRMED);
         }
+
+        return true;
     }
 
     @Override
-    public void removeFriend(Long userId, Long friendId) {
+    public boolean removeFriend(Long userId, Long friendId) {
         User user = findById(userId)
                 .orElseThrow(() ->
                         new NotFoundException(
@@ -90,11 +96,15 @@ public class InMemoryUserStorage implements UserStorage {
                         )
                 );
 
-        user.getFriends().remove(friendId);
+        if (user.getFriends().remove(friendId) == null) {
+            return false;
+        }
 
         if (friend.getFriends().containsKey(userId)) {
             friend.getFriends().put(userId, FriendshipStatus.PENDING);
         }
+
+        return true;
     }
 
     @Override

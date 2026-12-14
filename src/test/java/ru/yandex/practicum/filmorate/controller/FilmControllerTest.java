@@ -6,15 +6,11 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Mpa;
-import ru.yandex.practicum.filmorate.service.FilmService;
-import ru.yandex.practicum.filmorate.service.GenreService;
-import ru.yandex.practicum.filmorate.service.MpaService;
-import ru.yandex.practicum.filmorate.service.UserService;
+import ru.yandex.practicum.filmorate.service.*;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
-
 import java.time.LocalDate;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -27,6 +23,7 @@ class FilmControllerTest {
     void beforeEach() {
         MpaService mpaService = mock(MpaService.class);
         GenreService genreService = mock(GenreService.class);
+        DirectorService directorService = mock(DirectorService.class);
 
         Mpa mpa = new Mpa();
         mpa.setId(1L);
@@ -34,15 +31,20 @@ class FilmControllerTest {
 
         when(mpaService.getById(1L)).thenReturn(mpa);
 
+        InMemoryFilmStorage filmStorage = new InMemoryFilmStorage();
+
         controller = new FilmController(
                 new FilmService(
-                        new InMemoryFilmStorage(),
-                        new UserService(new InMemoryUserStorage()),
+                        filmStorage,
+                        new UserService(new InMemoryUserStorage(), filmStorage, mock(FeedDbStorage.class)),
                         mpaService,
-                        genreService
+                        genreService,
+                        directorService,
+                        mock(FeedDbStorage.class)
                 )
         );
     }
+
 
     @Test
     void create_shouldCreateFilm_whenDescriptionIs200Chars() {

@@ -6,12 +6,15 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.service.UserService;
+import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
+import ru.yandex.practicum.filmorate.storage.feed.FeedDbStorage;
 import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
 
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 class UserControllerTest {
     private UserController controller;
@@ -20,7 +23,11 @@ class UserControllerTest {
     void beforeEach() {
         controller = new UserController(
                 new UserService(
-                        new InMemoryUserStorage()));
+                        new InMemoryUserStorage(),
+                        new InMemoryFilmStorage(),
+                        mock(FeedDbStorage.class)
+                )
+        );
     }
 
     @Test
