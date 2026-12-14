@@ -272,29 +272,28 @@ public class FilmDbStorage implements FilmStorage {
 
     @Override
     public Collection<Film> findRecommendations(Long id) {
-        String sql = SELECT_FILMS + """
-        WHERE f.id IN (
-            SELECT film_id
-            FROM likes
-            WHERE user_id IN (
-                SELECT user_id
-                FROM (
+        String sql = """
+                WITH ranked_users AS (
                     SELECT peer.user_id,
                            DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS place
-                    FROM likes mine
-                    JOIN likes peer ON peer.film_id = mine.film_id
+                    FROM likes AS mine
+                    JOIN likes AS peer ON peer.film_id = mine.film_id
                     WHERE mine.user_id = ?
                       AND peer.user_id <> mine.user_id
                     GROUP BY peer.user_id
-                ) ranked
-                WHERE place = 1
-            )
-        )
-        AND f.id NOT IN (
-            SELECT film_id FROM likes WHERE user_id = ?
-        )
-        ORDER BY f.id
-        """;
+                ),
+                recommended_films AS (
+                    SELECT DISTINCT candidate.film_id
+                    FROM ranked_users AS ranked
+                    JOIN likes AS candidate ON candidate.user_id = ranked.user_id
+                    WHERE ranked.place = 1
+                )
+                """ + SELECT_FILMS + """
+                JOIN recommended_films AS rec ON rec.film_id = f.id
+                LEFT JOIN likes AS own_like ON own_like.film_id = f.id AND own_like.user_id = ?
+                WHERE own_like.film_id IS NULL
+                ORDER BY f.id
+                """;
 
         List<Film> films = jdbc.query(sql, mapper, id, id);
         loadRelations(films);
@@ -391,24 +390,15 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public Collection<Film> findCommonFilms(long userId, long friendId) {
         String sql = SELECT_FILMS + """
-        LEFT JOIN (
-            SELECT film_id, COUNT(*) AS likes_count
-            FROM likes
-            GROUP BY film_id
-        ) AS popularity ON popularity.film_id = f.id
-        WHERE f.id IN (
-            SELECT first_like.film_id
-            FROM likes AS first_like
-            WHERE first_like.user_id = ?
-              AND EXISTS (
-                  SELECT 1
-                  FROM likes AS second_like
-                  WHERE second_like.film_id = first_like.film_id
-                    AND second_like.user_id = ?
-              )
-        )
-        ORDER BY COALESCE(popularity.likes_count, 0) DESC, f.id ASC
-        """;
+                JOIN likes AS first_like ON first_like.film_id = f.id AND first_like.user_id = ?
+                JOIN likes AS second_like ON second_like.film_id = f.id AND second_like.user_id = ?
+                JOIN (
+                    SELECT film_id, COUNT(*) AS likes_count
+                    FROM likes
+                    GROUP BY film_id
+                ) AS popularity ON popularity.film_id = f.id
+                ORDER BY popularity.likes_count DESC, f.id ASC
+                """;
 
         List<Film> films = jdbc.query(sql, mapper, userId, friendId);
         loadRelations(films);
